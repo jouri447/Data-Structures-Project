@@ -18,6 +18,8 @@ public class RideSharingSystem implements IRideSharingSystem {
     private IBST<String, IBST<Integer, IRide>> ridesByPickupLocation;
     private IBST<IDateTime, IBST<Integer, IRide>> ridesByPickupTime;
 
+    private int nextRideId; // ride IDs are 1, 2, 3, ... and never reused
+
     public RideSharingSystem() {
         ridersById = new BST<Integer, IRider>();
         ridersByName = new BST<String, IBST<Integer, IRider>>();
@@ -30,6 +32,8 @@ public class RideSharingSystem implements IRideSharingSystem {
         ridesById = new BST<Integer, IRide>();
         ridesByPickupLocation = new BST<String, IBST<Integer, IRide>>();
         ridesByPickupTime = new BST<IDateTime, IBST<Integer, IRide>>();
+
+        nextRideId = 1;
     }
 
     // ================================================================
@@ -182,57 +186,160 @@ public class RideSharingSystem implements IRideSharingSystem {
         }
     }
 
-    // ================================================================
-    // Drivers + scheduling (Student 2) - TODO
-    // These are placeholders so the project compiles. Replace each body.
-    // ================================================================
 
-    // TODO (Student 2): read id,name,phone,plate,type; new Driver(...) with
     // VehicleType.valueOf(type); count drivers added with addDriver; -1 if no file.
     public int loadDriversFromCSV(String driversFilePath) {
-        return 0;
+        try {
+            Scanner file = new Scanner(new File(driversFilePath));
+            int count = 0;
+            while (file.hasNextLine()) {
+                String line = file.nextLine().trim();
+                if (line.length() == 0)
+                    continue;
+                String[] f = line.split(",");
+                try {
+                    IDriver driver = new Driver(Integer.parseInt(f[0].trim()), f[1].trim(),
+                            f[2].trim(), f[3].trim(), VehicleType.valueOf(f[4].trim()));
+                    if (addDriver(driver))
+                        count++;
+                } catch (Exception e) {
+                    // Skip this line if its data is invalid.
+                }
+            }
+            file.close();
+            return count;
+        } catch (FileNotFoundException e) {
+            return -1;
+        }
     }
 
-    // TODO (Student 2): false if driversById has the ID or driversByPlate has the plate.
-    // Then insert into driversById, driversByPlate, and driversByVehicleType
     // (BST inside a BST, same steps as ridersByHomeCity in addRider).
     public boolean addDriver(IDriver driver) {
-        return false;
+        if (driver == null)
+            return false;
+        // check uniqueness first, so a rejected driver is not left in any index
+        if (driversById.findKey(driver.getId()))
+            return false;
+        if (driversByPlate.findKey(driver.getVehiclePlate()))
+            return false;
+
+        driversById.insert(driver.getId(), driver);
+        driversByPlate.insert(driver.getVehiclePlate(), driver);
+
+        // vehicle type index: BST inside a BST
+        if (driversByVehicleType.findKey(driver.getVehicleType())) {
+            driversByVehicleType.retrieve().insert(driver.getId(), driver);
+        } else {
+            IBST<Integer, IDriver> inner = new BST<Integer, IDriver>();
+            inner.insert(driver.getId(), driver);
+            driversByVehicleType.insert(driver.getVehicleType(), inner);
+        }
+        return true;
     }
 
-    // TODO (Student 2): findKey + retrieve on driversById, null if not found.
+    //  findKey + retrieve on driversById, null if not found.
     public IDriver searchDriverById(int driverId) {
+        if (driversById.findKey(driverId))
+            return driversById.retrieve();
         return null;
     }
 
-    // TODO (Student 2): inner BST of driversByVehicleType, inOrder().
+    //  inner BST of driversByVehicleType, inOrder().
     public LinkedList<IDriver> searchDriversByVehicleType(VehicleType vehicleType) {
+        if (vehicleType != null && driversByVehicleType.findKey(vehicleType))
+            return driversByVehicleType.retrieve().inOrder();
         return new LinkedList<IDriver>();
     }
 
-    // TODO (Student 2): driversById.inOrder().
     public LinkedList<IDriver> getAllDrivers() {
-        return new LinkedList<IDriver>();
+        return driversById.inOrder();
     }
 
-    // TODO (Student 2): rider and driver must exist, and neither
-    // getSchedule().findKey(timeSlot) may be true. Ride ID = next ID (1, 2, 3, ...,
-    // only increase on success). new PrivateRide(...), insert it into ridesById,
-    // ridesByPickupLocation, ridesByPickupTime (BST inside BST), and into the
-    // rider's and driver's schedules (key = timeSlot). Return the ride ID or -1.
+    // Inserts a newly scheduled ride into the three ride indexes.
+    private void addRideToIndexes(IRide ride) {
+        int id = ride.getRideId();
+        ridesById.insert(id, ride);
+
+        // pickup location index: BST inside a BST
+        String location = ride.getPickupLocation();
+        if (ridesByPickupLocation.findKey(location)) {
+            ridesByPickupLocation.retrieve().insert(id, ride);
+        } else {
+            IBST<Integer, IRide> inner = new BST<Integer, IRide>();
+            inner.insert(id, ride);
+            ridesByPickupLocation.insert(location, inner);
+        }
+
+        // pickup date/time index: BST inside a BST
+        IDateTime pickupTime = ride.getTimeSlot().getStart();
+        if (ridesByPickupTime.findKey(pickupTime)) {
+            ridesByPickupTime.retrieve().insert(id, ride);
+        } else {
+            IBST<Integer, IRide> inner = new BST<Integer, IRide>();
+            inner.insert(id, ride);
+            ridesByPickupTime.insert(pickupTime, inner);
+        }
+    }
+
     public int schedulePrivateRide(String pickupLocation, String dropoffLocation,
                                    ITimeSlot timeSlot, int riderId, int driverId) {
-        return -1;
+        if (pickupLocation == null || dropoffLocation == null || timeSlot == null)
+            return -1;
+
+        IRider rider = searchRiderById(riderId);
+        IDriver driver = searchDriverById(driverId);
+        if (rider == null || driver == null)
+            return -1;
+
+        // findKey is true only if some ride overlaps the slot
+        if (rider.getSchedule().findKey(timeSlot) || driver.getSchedule().findKey(timeSlot))
+            return -1;
+
+        IRide ride = new PrivateRide(nextRideId, pickupLocation, dropoffLocation,
+                timeSlot, rider, driver);
+        nextRideId++; // an ID is used only by a ride that was scheduled
+
+        addRideToIndexes(ride);
+        rider.getSchedule().insert(timeSlot, ride);
+        driver.getSchedule().insert(timeSlot, ride);
+        return ride.getRideId();
     }
 
-    // TODO (Student 2): same as private, but riderIds needs >= 2 IDs and no
-    // duplicates, and ALL checks must pass before changing anything.
-    // new SharedRide(...), addParticipant for each rider.
+    
     public int scheduleSharedRide(String pickupLocation, String dropoffLocation,
                                   ITimeSlot timeSlot, int[] riderIds, int driverId) {
-        return -1;
-    }
+        if (pickupLocation == null || dropoffLocation == null
+                || timeSlot == null || riderIds == null || riderIds.length < 2)
+            return -1;
 
+        IDriver driver = searchDriverById(driverId);
+        if (driver == null || driver.getSchedule().findKey(timeSlot))
+            return -1;
+
+        // First pass: check every rider. A temporary BST detects duplicate IDs.
+        IRider[] riders = new IRider[riderIds.length];
+        IBST<Integer, Integer> seen = new BST<Integer, Integer>();
+        for (int i = 0; i < riderIds.length; i++) {
+            if (!seen.insert(riderIds[i], riderIds[i]))
+                return -1; // duplicate rider ID
+            riders[i] = searchRiderById(riderIds[i]);
+            if (riders[i] == null || riders[i].getSchedule().findKey(timeSlot))
+                return -1; // unknown rider, or rider busy during the slot
+        }
+
+        // Second pass: everything is valid, so create and register the ride.
+        ISharedRide ride = new SharedRide(nextRideId, pickupLocation, dropoffLocation,
+                timeSlot, driver);
+        nextRideId++;
+
+        for (int i = 0; i < riders.length; i++) {
+            ride.addParticipant(riders[i]);
+            riders[i].getSchedule().insert(timeSlot, ride);
+        }
+        driver.getSchedule().insert(timeSlot, ride);
+        addRideToIndexes(ride);
+        return ride.getRideId();
+    }
     // Find rides from one pickup location.
     public LinkedList<IRide> searchRidesByPickupLocation(String pickupLocation) {
         LinkedList<IRide> result = new LinkedList<IRide>();
