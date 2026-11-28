@@ -61,6 +61,7 @@ public class RideSharingSystem implements IRideSharingSystem {
             }
          }
          file.close();
+         balanceRiders();
          return count;
       } catch (FileNotFoundException e) {
          return -1;
@@ -227,6 +228,7 @@ public class RideSharingSystem implements IRideSharingSystem {
             }
          }
          file.close();
+         balanceDrivers();
          return count;
       } catch (FileNotFoundException e) {
          return -1;
@@ -692,11 +694,13 @@ public class RideSharingSystem implements IRideSharingSystem {
                   count++;
             
             } catch (Exception e) {
-                // Skip invalid lines
+            // Skip this line if its data is invalid.
+            
             }
          }
       
          file.close();
+         balanceRides();
          return count;
       
       } catch (FileNotFoundException e) {
@@ -716,4 +720,104 @@ public class RideSharingSystem implements IRideSharingSystem {
             Integer.parseInt(date[3]),
             Integer.parseInt(date[4]));
    }
+   
+   // Balance the riders ID tree
+   private void balanceRiders() {
+      LinkedList<IRider> sorted = ridersById.inOrder();
+      IRider[] items = new IRider[ridersById.size()];
+   
+    // Copy the riders into the array
+      if (!sorted.empty()) {
+         sorted.findFirst();
+      
+         for (int i = 0; i < items.length; i++) {
+            items[i] = sorted.retrieve();
+         
+            if (!sorted.last())
+               sorted.findNext();
+         }
+      }
+   
+      ridersById = new BST<Integer, IRider>();
+      insertBalancedRiders(items, 0, items.length - 1);
+   }
+
+// Insert riders starting from the middle
+   private void insertBalancedRiders(IRider[] items, int low, int high) {
+      if (low <= high) {
+         int mid = (low + high) / 2;
+      
+         ridersById.insert(items[mid].getId(), items[mid]);
+      
+         insertBalancedRiders(items, low, mid - 1);
+         insertBalancedRiders(items, mid + 1, high);
+      }
+   }
+
+// Balance the drivers ID tree
+   private void balanceDrivers() {
+      LinkedList<IDriver> sorted = driversById.inOrder();
+      IDriver[] items = new IDriver[driversById.size()];
+   
+    // Copy the drivers into the array
+      if (!sorted.empty()) {
+         sorted.findFirst();
+      
+         for (int i = 0; i < items.length; i++) {
+            items[i] = sorted.retrieve();
+         
+            if (!sorted.last())
+               sorted.findNext();
+         }
+      }
+   
+      driversById = new BST<Integer, IDriver>();
+      insertBalancedDrivers(items, 0, items.length - 1);
+   }
+
+// Insert drivers starting from the middle
+   private void insertBalancedDrivers(IDriver[] items, int low, int high) {
+      if (low <= high) {
+         int mid = (low + high) / 2;
+      
+         driversById.insert(items[mid].getId(), items[mid]);
+      
+         insertBalancedDrivers(items, low, mid - 1);
+         insertBalancedDrivers(items, mid + 1, high);
+      }
+   }
+
+// Balance the rides ID tree
+   private void balanceRides() {
+      LinkedList<IRide> sorted = ridesById.inOrder();
+      IRide[] items = new IRide[ridesById.size()];
+   
+    // Copy the rides into the array
+      if (!sorted.empty()) {
+         sorted.findFirst();
+      
+         for (int i = 0; i < items.length; i++) {
+            items[i] = sorted.retrieve();
+         
+            if (!sorted.last())
+               sorted.findNext();
+         }
+      }
+   
+      ridesById = new BST<Integer, IRide>();
+      insertBalancedRides(items, 0, items.length - 1);
+   }
+
+// Insert rides starting from the middle
+   private void insertBalancedRides(IRide[] items, int low, int high) {
+      if (low <= high) {
+         int mid = (low + high) / 2;
+      
+         ridesById.insert(items[mid].getRideId(), items[mid]);
+      
+         insertBalancedRides(items, low, mid - 1);
+         insertBalancedRides(items, mid + 1, high);
+      }
+   }
+
 }
