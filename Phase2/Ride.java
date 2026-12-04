@@ -1,19 +1,29 @@
+/**
+ * Abstract ride: pickup and drop-off locations, a time slot and the driver.
+ * Rides are immutable and compared by ride ID. The ride ID is assigned by
+ * RideSharingSystem and passed to the constructor.
+ */
 public abstract class Ride implements IRide {
 
     private final int rideId;
-    private final String startLocation;
-    private final String endLocation;
-    private final ITimeSlot timeSlot;
-    private final IDriver assignedDriver;
+    private final String pickupLocation;
+    private final String dropoffLocation;
+    private final ITimeSlot timeSlot;       // [pickup date/time, drop-off date/time)
+    private final IDriver driver;
 
-    public Ride(int rideId, String from, String to,
-                ITimeSlot timeSlot, IDriver driverInfo) {
-
+    /**
+     * Creates a ride.
+     * @throws IllegalArgumentException if a location, the time slot or the driver is null
+     */
+    public Ride(int rideId, String pickupLocation, String dropoffLocation,
+                ITimeSlot timeSlot, IDriver driver) {
+        if (pickupLocation == null || dropoffLocation == null || timeSlot == null || driver == null)
+            throw new IllegalArgumentException("Ride fields must not be null");
         this.rideId = rideId;
-        startLocation = from;
-        endLocation = to;
+        this.pickupLocation = pickupLocation;
+        this.dropoffLocation = dropoffLocation;
         this.timeSlot = timeSlot;
-        assignedDriver = driverInfo;
+        this.driver = driver;
     }
 
     public int getRideId() {
@@ -21,11 +31,11 @@ public abstract class Ride implements IRide {
     }
 
     public String getPickupLocation() {
-        return startLocation;
+        return pickupLocation;
     }
 
     public String getDropoffLocation() {
-        return endLocation;
+        return dropoffLocation;
     }
 
     public ITimeSlot getTimeSlot() {
@@ -33,20 +43,21 @@ public abstract class Ride implements IRide {
     }
 
     public IDriver getDriver() {
-        return assignedDriver;
+        return driver;
     }
 
+    // Each kind of ride checks its own rider(s)
+    public abstract boolean hasRider(int riderId);
+
+    // Negative, zero or positive as this ride ID is smaller than, equal to or larger than the other's
     public int compareTo(IRide other) {
         return Integer.compare(rideId, other.getRideId());
     }
 
-    public abstract boolean hasRider(int riderId);
-
     public String toString() {
         return "Ride " + rideId
-                + " | " + startLocation + " " + timeSlot.getStart().format()
-                + " -> " + endLocation + " " + timeSlot.getEnd().format()
-                + " | Driver " + assignedDriver.getId()
-                + " " + assignedDriver.getName();
+                + " | " + pickupLocation + " " + timeSlot.getStart().format()
+                + " -> " + dropoffLocation + " " + timeSlot.getEnd().format()
+                + " | Driver " + driver.getId() + " " + driver.getName();
     }
 }
