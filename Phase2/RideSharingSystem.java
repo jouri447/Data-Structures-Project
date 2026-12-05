@@ -624,8 +624,9 @@ public class RideSharingSystem implements IRideSharingSystem {
 
     // =====================================================================
     // Bonus (optional, report question 3): rebuild the rider-ID, driver-ID
-    // and ride-ID indexes so they are balanced. NOT called by Main or by the
-    // load methods, so the normal program keeps the file-order tree shapes.
+    // and ride-ID indexes so they are balanced. The load methods do not call
+    // it, so by default the trees keep the shape produced by file order;
+    // Main calls it right after loading only when run as "java Main balanced".
     // =====================================================================
 
     /**
@@ -633,7 +634,9 @@ public class RideSharingSystem implements IRideSharingSystem {
      * "middle first" (the median, then recursively the median of each half),
      * which gives the minimum height ceil(log2(N + 1)). The same objects are
      * reinserted, so the other indexes stay consistent and no ride ID changes.
-     * O(n log n + m log m + r log r) time, O(n + m + r) temporary arrays.
+     * Rides cannot be loaded in another order (ride i is line i, and conflicts
+     * depend on the order), so the ride-ID index is balanced after loading.
+     * O(n log n + m log m + r log r) time; the arrays are temporary and local.
      */
     public void balanceIdIndexes() {
         // Riders: copy the in-order (sorted) list into an array, then reinsert

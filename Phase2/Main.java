@@ -5,17 +5,32 @@ import java.util.Scanner;
  * All console input and output is in this class; every option is carried
  * out by calling RideSharingSystem methods.
  * Date/times are entered as MM/DD/YYYY HH:MM.
+ *
+ * Usage:  java Main             (indexes keep the shape produced by file order)
+ *         java Main balanced    (bonus: the ID indexes are rebuilt balanced
+ *                                right after loading; see option 6)
  */
 public class Main {
 
     private static Scanner input = new Scanner(System.in);
-    private static IRideSharingSystem system = new RideSharingSystem();
+
+    // Concrete type so that the bonus method balanceIdIndexes() can be called
+    private static RideSharingSystem system = new RideSharingSystem();
 
     public static void main(String[] args) {
         // Load the three files, in this order, and report how many records were added
         printLoad("Riders", system.loadRidersFromCSV("riders_100.csv"), "riders_100.csv");
         printLoad("Drivers", system.loadDriversFromCSV("drivers_30.csv"), "drivers_30.csv");
         printLoad("Rides", system.loadRidesFromCSV("rides_40.csv"), "rides_40.csv");
+
+        // Bonus (report question 3): balance the rider-ID, driver-ID and ride-ID indexes
+        if (args.length > 0 && args[0].equalsIgnoreCase("balanced")) {
+            system.balanceIdIndexes();
+            System.out.println("Bonus: rider-ID, driver-ID and ride-ID indexes rebuilt balanced "
+                    + "(heights " + system.indexHeight(IndexName.RIDERS_BY_ID) + ", "
+                    + system.indexHeight(IndexName.DRIVERS_BY_ID) + ", "
+                    + system.indexHeight(IndexName.RIDES_BY_ID) + ").");
+        }
 
         int choice;
         do {
